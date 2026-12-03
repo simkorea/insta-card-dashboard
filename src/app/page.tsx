@@ -10,6 +10,7 @@ import { createSupabaseBrowser } from '@/lib/supabase-browser';
 import { HybridThumb } from '@/components/cardnews/HybridThumb';
 import { pickEvergreen } from '@/lib/cardnews/evergreenTopics';
 import StorageCleanupCard from '@/components/StorageCleanupCard';
+import InstagramStatusCard from '@/components/InstagramStatusCard';
 
 const QUICK_ACTIONS = [
   { href: '/cardnews', icon: <PenTool size={18} />, label: '카드뉴스', desc: 'AI 슬라이드 제작', color: 'from-violet-500 to-purple-600' },
@@ -376,6 +377,8 @@ export default function DashboardPage() {
         <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/5" />
         <div className="absolute -right-4 bottom-0 w-24 h-24 rounded-full bg-white/10" />
       </div>
+
+      <InstagramStatusCard />
 
       {/* ── 오늘의 뉴스 카드뉴스 초안 (자동 생성, 발행은 사람이) ─────────────── */}
       {!isLoading && (

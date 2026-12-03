@@ -40,6 +40,7 @@ const PROTECTED_API_PREFIXES = [
   '/api/dashboard',
   '/api/workspace',
   '/api/instagram/settings',
+  '/api/instagram/status',
   '/api/instagram/publish',
   '/api/instagram/insights',
   '/api/instagram/inbox',
