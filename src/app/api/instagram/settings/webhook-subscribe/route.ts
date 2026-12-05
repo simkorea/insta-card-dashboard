@@ -30,7 +30,8 @@ export async function GET() {
   return NextResponse.json(data, { status: res.ok ? 200 : 502 });
 }
 
-// comments, messages 필드에 대해 이 IG 계정을 앱 웹훅에 구독시킴 (최초 1회 필요)
+// comments, messages, messaging_postbacks 필드에 대해 이 IG 계정을 앱 웹훅에 구독시킴 (최초 1회 필요)
+// messaging_postbacks: 팔로우 확인 버튼 탭을 받기 위해 필요 (2단계 자동 DM)
 export async function POST() {
   const account = await getAccount();
   if (!account?.access_token || !account.platform_user_id) {
@@ -38,7 +39,7 @@ export async function POST() {
   }
 
   const res = await fetch(
-    `https://graph.instagram.com/v21.0/${account.platform_user_id}/subscribed_apps?subscribed_fields=comments,messages&access_token=${account.access_token}`,
+    `https://graph.instagram.com/v21.0/${account.platform_user_id}/subscribed_apps?subscribed_fields=comments,messages,messaging_postbacks&access_token=${account.access_token}`,
     { method: 'POST' }
   );
   const data = await res.json();

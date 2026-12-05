@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { generateReplyDrafts } from '@/lib/comments/generateReplyDrafts';
 import { runDmAutomationForComment } from '@/lib/dmAutomation/runRules';
+import { handleFollowCheck, handleFollowConfirmationMessage, FOLLOW_CHECK_PREFIX } from '@/lib/dmAutomation/followCheck';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -56,10 +57,19 @@ interface InboxRow {
   from_ig_id: string | null;
   from_username: string | null;
   text: string;
+  /** 퀵리플라이를 눌렀을 때 함께 오는 payload (팔로우 확인 버튼 등) */
+  quick_reply_payload?: string | null;
 }
 
-function extractInboxRows(payload: any): InboxRow[] {
+interface PostbackEvent {
+  senderId: string | null;
+  payload: string;
+  title: string | null;
+}
+
+function extractEvents(payload: any): { rows: InboxRow[]; postbacks: PostbackEvent[] } {
   const rows: InboxRow[] = [];
+  const postbacks: PostbackEvent[] = [];
   const entries = payload?.entry ?? [];
 
   for (const entry of entries) {
@@ -78,8 +88,18 @@ function extractInboxRows(payload: any): InboxRow[] {
       });
     }
 
-    // DM 이벤트
     for (const msg of entry.messaging ?? []) {
+      // 버튼 템플릿 탭 → messaging_postbacks (본문·mid 없이 postback 객체로 온다)
+      if (msg.postback?.payload) {
+        postbacks.push({
+          senderId: msg.sender?.id ?? null,
+          payload: String(msg.postback.payload),
+          title: msg.postback.title ?? null,
+        });
+        continue;
+      }
+
+      // DM 이벤트
       if (!msg.message?.text || !msg.message?.mid) continue;
       if (msg.message.is_echo) continue; // 우리가 보낸 메시지 에코는 무시
       rows.push({
@@ -89,11 +109,12 @@ function extractInboxRows(payload: any): InboxRow[] {
         from_ig_id: msg.sender?.id ?? null,
         from_username: null,
         text: msg.message.text,
+        quick_reply_payload: msg.message.quick_reply?.payload ?? null,
       });
     }
   }
 
-  return rows;
+  return { rows, postbacks };
 }
 
 export async function POST(request: NextRequest) {
@@ -110,13 +131,40 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: '잘못된 payload' }, { status: 400 });
   }
 
-  const rows = extractInboxRows(payload);
+  const { rows, postbacks } = extractEvents(payload);
+
+  // 2단계: 팔로우 확인 버튼 탭. 받은함 저장 없이 바로 확인·발송한다.
+  for (const pb of postbacks) {
+    if (!pb.payload.startsWith(FOLLOW_CHECK_PREFIX)) continue;
+    const ruleId = pb.payload.slice(FOLLOW_CHECK_PREFIX.length);
+    if (!pb.senderId || !ruleId) continue;
+    try {
+      const result = await handleFollowCheck({ igsid: pb.senderId, ruleId, source: 'postback' });
+      console.log(
+        '[instagram-webhook] 팔로우 확인',
+        JSON.stringify({ ruleId, igsid: pb.senderId, action: result.action, detail: result.detail })
+      );
+    } catch (e: any) {
+      console.error(
+        '[instagram-webhook] 팔로우 확인 처리 실패',
+        JSON.stringify({ ruleId, igsid: pb.senderId, detail: e?.message ?? String(e) })
+      );
+    }
+  }
 
   for (const row of rows) {
     const { data: inserted, error } = await supabase
       .from('instagram_inbox')
       .upsert(
-        { ...row, status: 'pending' },
+        {
+          source: row.source,
+          ig_object_id: row.ig_object_id,
+          thread_or_media_id: row.thread_or_media_id,
+          from_ig_id: row.from_ig_id,
+          from_username: row.from_username,
+          text: row.text,
+          status: 'pending',
+        },
         { onConflict: 'ig_object_id', ignoreDuplicates: true }
       )
       .select('id')
@@ -136,6 +184,17 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (row.source === 'dm') {
+      // 버튼 없이 '확인' 답장으로 팔로우를 확인하는 경우(버튼 템플릿이 거절당한 폴백 경로)
+      const handled = await handleFollowConfirmationMessage({
+        igsid: row.from_ig_id,
+        text: row.text,
+        quickReplyPayload: row.quick_reply_payload ?? null,
+        inboxId: inserted.id,
+      });
+      if (handled) continue;
+    }
+
     try {
       const replies = await generateReplyDrafts({ comment: row.text, tone: 'friendly' });
       await supabase
@@ -148,5 +207,5 @@ export async function POST(request: NextRequest) {
   }
 
   // Meta는 200 응답을 빠르게 받아야 재시도를 하지 않음
-  return NextResponse.json({ received: rows.length });
+  return NextResponse.json({ received: rows.length + postbacks.length });
 }

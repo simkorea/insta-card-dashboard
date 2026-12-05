@@ -1,4 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
+import { getInstagramAccount, sendInstagramMessage, truncateToBytes } from './instagramApi';
+import { sendFollowPrompt, type DmAutomationRule } from './followCheck';
 
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -19,9 +21,12 @@ export interface AutomationResult {
 //
 // 댓글 → DM 은 Meta 공식 "비공개 답장(Private Reply)" 방식으로 보낸다.
 //   POST https://graph.instagram.com/v21.0/{ig_user_id}/messages
-//   { recipient: { comment_id }, message: { text } }
+//   { recipient: { comment_id }, message: { text | attachment } }
 // recipient.id(일반 DM)는 상대가 24시간 안에 우리 계정에 DM한 경우에만 허용되므로,
 // 댓글만 남긴 사람에게는 실패한다. comment_id 방식은 댓글 작성 후 7일 내 1회 허용된다.
+//
+// 규칙이 2단계(require_follow)면 여기서는 자료를 보내지 않고, "팔로우 확인" 버튼이 달린
+// 1차 안내만 보낸다. 버튼 탭은 messaging_postbacks 웹훅 → followCheck.handleFollowCheck 로 이어진다.
 export async function runDmAutomationForComment(
   inboxId: string,
   commentText: string,
@@ -37,53 +42,59 @@ export async function runDmAutomationForComment(
   if (!rules || rules.length === 0) return { matched: false };
 
   const lowerText = commentText.toLowerCase();
-  const rule = rules.find(r => lowerText.includes(String(r.keyword).toLowerCase()));
+  const rule = rules.find(r => lowerText.includes(String(r.keyword).toLowerCase())) as
+    | DmAutomationRule
+    | undefined;
   if (!rule) return { matched: false };
 
-  const { data: account } = await supabase
-    .from('sns_accounts')
-    .select('access_token, platform_user_id')
-    .eq('platform', 'instagram')
-    .limit(1)
-    .maybeSingle();
-  if (!account?.access_token || !account.platform_user_id) return { matched: false };
+  const account = await getInstagramAccount();
+  if (!account) return { matched: false };
 
-  let dmRes: Response;
-  let dmResult: any;
-  try {
-    dmRes = await fetch(`https://graph.instagram.com/v21.0/${account.platform_user_id}/messages`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${account.access_token}`,
-      },
-      body: JSON.stringify({
-        recipient: { comment_id: igObjectId },
-        message: { text: rule.dm_message },
-      }),
+  if (rule.require_follow === true) {
+    const prompt = await sendFollowPrompt({
+      account,
+      rule,
+      commentId: igObjectId,
+      igsid: fromIgId,
     });
-    dmResult = await dmRes.json().catch(() => ({}));
-  } catch (e: any) {
-    const error = `네트워크 오류: ${e?.message ?? e}`;
-    logAutomationFailure(inboxId, rule, igObjectId, error);
-    return { matched: false, ruleId: rule.id, error };
+
+    if (!prompt.ok) {
+      logAutomationFailure(inboxId, rule, igObjectId, prompt.error ?? '알 수 없는 오류');
+      return { matched: false, ruleId: rule.id, error: prompt.error };
+    }
+
+    if (rule.comment_reply?.trim()) {
+      await postPublicReply(account.accessToken, igObjectId, rule.comment_reply.trim());
+    }
+
+    await supabase
+      .from('instagram_inbox')
+      .update({
+        status: 'sent',
+        chosen_reply: `[자동 DM 1단계 · 팔로우 확인${
+          prompt.usedTextFallback ? ' · 텍스트 폴백' : ''
+        }] ${prompt.text}`,
+        sent_reply_id: prompt.messageId,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', inboxId);
+
+    return { matched: true, ruleId: rule.id };
   }
 
-  if (!dmRes.ok || dmResult?.error) {
+  // 1단계: 팔로우 확인 없이 자료를 바로 보낸다.
+  const dmRes = await sendInstagramMessage(account, { comment_id: igObjectId }, {
+    text: truncateToBytes(rule.dm_message, 1000),
+  });
+
+  if (!dmRes.ok) {
     // 댓글 7일 경과·이미 1회 발송·권한 부족 등 — 사유를 삼키지 않고 남긴다.
-    const detail = dmResult?.error
-      ? `${dmRes.status} ${dmResult.error.message ?? ''}${dmResult.error.code ? ` (code ${dmResult.error.code})` : ''}`.trim()
-      : `HTTP ${dmRes.status}`;
-    logAutomationFailure(inboxId, rule, igObjectId, detail);
-    return { matched: false, ruleId: rule.id, error: detail };
+    logAutomationFailure(inboxId, rule, igObjectId, dmRes.error ?? '알 수 없는 오류');
+    return { matched: false, ruleId: rule.id, error: dmRes.error };
   }
 
   if (rule.comment_reply?.trim()) {
-    await fetch(`https://graph.instagram.com/v21.0/${igObjectId}/replies`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ message: rule.comment_reply.trim(), access_token: account.access_token }),
-    }).catch(() => {});
+    await postPublicReply(account.accessToken, igObjectId, rule.comment_reply.trim());
   }
 
   await supabase
@@ -91,7 +102,7 @@ export async function runDmAutomationForComment(
     .update({
       status: 'sent',
       chosen_reply: `[자동 DM 발송 · 규칙 "${rule.keyword}"] ${rule.dm_message}`,
-      sent_reply_id: dmResult.message_id,
+      sent_reply_id: dmRes.messageId,
       updated_at: new Date().toISOString(),
     })
     .eq('id', inboxId);
@@ -102,6 +113,14 @@ export async function runDmAutomationForComment(
     .eq('id', rule.id);
 
   return { matched: true, ruleId: rule.id };
+}
+
+async function postPublicReply(accessToken: string, commentId: string, message: string) {
+  await fetch(`https://graph.instagram.com/v21.0/${commentId}/replies`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ message, access_token: accessToken }),
+  }).catch(() => {});
 }
 
 // instagram_inbox 에는 오류/메모 전용 컬럼이 없어(스키마: status·chosen_reply·ai_drafts·
