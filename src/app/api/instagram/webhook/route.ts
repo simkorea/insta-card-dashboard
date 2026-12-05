@@ -22,15 +22,31 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ error: 'verify_token 불일치' }, { status: 403 });
 }
 
+// 웹훅 서명(X-Hub-Signature-256) 검증.
+// Instagram 로그인 앱 시크릿(INSTAGRAM_APP_SECRET)으로 서명되는 것이 기본이고,
+// Meta 앱 대시보드 기준으로 메인 앱 시크릿(META_APP_SECRET)이 쓰이는 경우도 있어
+// 두 값 중 하나라도 HMAC-SHA256 이 일치하면 통과시킨다. 시크릿 값은 env 에서만 읽는다.
 function isValidSignature(rawBody: string, signatureHeader: string | null): boolean {
-  const secret = process.env.INSTAGRAM_APP_SECRET;
-  if (!secret || !signatureHeader) return false;
-  const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
-  try {
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signatureHeader));
-  } catch {
-    return false;
+  if (!signatureHeader) return false;
+  const candidates: Array<{ name: string; secret: string }> = [
+    { name: 'INSTAGRAM_APP_SECRET', secret: process.env.INSTAGRAM_APP_SECRET ?? '' },
+    { name: 'META_APP_SECRET', secret: process.env.META_APP_SECRET ?? '' },
+  ].filter(c => Boolean(c.secret));
+  if (candidates.length === 0) return false;
+
+  for (const { name, secret } of candidates) {
+    const expected = 'sha256=' + crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
+    try {
+      if (crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signatureHeader))) {
+        // 어느 환경변수의 시크릿으로 검증됐는지 이름만 남긴다 (값은 절대 로그에 남기지 않음).
+        console.log(`[instagram-webhook] 서명 검증 통과 (${name})`);
+        return true;
+      }
+    } catch {
+      // 길이 불일치 등 — 다음 시크릿으로 계속
+    }
   }
+  return false;
 }
 
 interface InboxRow {
@@ -111,6 +127,13 @@ export async function POST(request: NextRequest) {
     if (row.source === 'comment') {
       const auto = await runDmAutomationForComment(inserted.id, row.text, row.from_ig_id, row.ig_object_id);
       if (auto.matched) continue; // 키워드 자동화 규칙이 처리함 — AI 초안 생성 생략
+      if (auto.error) {
+        // 규칙은 매칭됐지만 발송이 실패한 경우 — 받은함 행을 pending 으로 두고 서버 로그에 사유를 남긴다.
+        console.error(
+          '[instagram-webhook] 자동 DM 실패',
+          JSON.stringify({ inboxId: inserted.id, ruleId: auto.ruleId, commentId: row.ig_object_id, detail: auto.error })
+        );
+      }
     }
 
     try {
