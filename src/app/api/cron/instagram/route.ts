@@ -21,10 +21,16 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceKey,
 
 const IG_API = 'https://graph.instagram.com/v21.0';
 
+// Meta 쪽 컨테이너 처리 시간은 그날그날 다르다. 2026-12-06 09:17 KST(00:17 UTC) 카로셀
+// 8장 발행이 90초 대기를 넘겨 실패했고(automation_runs: publish FAIL, 142.3초 소요),
+// 그 실패가 그날 자동 카드뉴스 발행을 하루 종일 멈춰 세웠다. 대기 한도를 180초로 올린다.
+// 호출부는 게시물 사이에서만 남은 시간(PUBLISH_CUTOFF_MS=200초)을 보고, 게시물 하나를
+// 시작하면 컨테이너마다 이 한도까지 기다린다 — 함수 한도(maxDuration=300초) 안에 끝나도록
+// 슬라이드 수를 줄이거나 발행 단계를 나누는 2차 수정은 아직 하지 않았다.
 async function waitForContainerReady(
   containerId: string,
   access_token: string,
-  timeoutSec = 90,
+  timeoutSec = 180,
 ): Promise<boolean> {
   const startTime = Date.now();
   const maxWaitMs = timeoutSec * 1000;
@@ -234,7 +240,14 @@ export async function GET(request: NextRequest) {
   {
     const r = autoCard as { ok?: boolean; skipped?: boolean; reason?: string; error?: string; name?: string };
     // 이미 끝난 일을 다시 확인만 한 호출은 기록하지 않는다(매시 호출돼도 목록이 길어지지 않게)
-    if (!(r?.skipped && !/실패/.test(r.reason ?? ''))) await recordRun('cardnews', Boolean(r?.ok), r?.error ?? r?.reason ?? r?.name, elapsed());
+    // 단, '오늘 이미 발행 시도했으나 실패'로 건너뛴 것은 ok:true 로 남기지 않는다.
+    // autoSchedule 은 재렌더를 막으려고 ok:true·skipped:true 를 돌려주는데, 그대로 기록하면
+    // 발행이 안 된 날이 운영 보고에서 '정상'으로 보인다(2026-12-06 실제 발생).
+    // 재렌더 금지 동작은 그대로 두고 기록만 실패로 바꾼다.
+    const failedSkip = Boolean(r?.skipped && /실패/.test(r?.reason ?? ''));
+    if (!(r?.skipped && !failedSkip)) {
+      await recordRun('cardnews', Boolean(r?.ok) && !failedSkip, r?.error ?? r?.reason ?? r?.name, elapsed());
+    }
   }
 
   // ── 2. 블로그 저장 ───────────────────────────────────────────────────
