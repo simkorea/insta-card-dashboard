@@ -32,6 +32,7 @@ export function BlockRenderer({
   titleStyle,
   subtitleStyle,
   bulletStyle,
+  pageIndex,
 }: {
   blocks: SlideBlock[];
   brandTone?: BrandTone;
@@ -43,6 +44,8 @@ export function BlockRenderer({
   titleStyle?: TextStyle;
   subtitleStyle?: TextStyle;
   bulletStyle?: TextStyle;
+  /** 0이면 표지(가운데 정렬). 그 밖·미지정은 정보형 좌측 정렬 */
+  pageIndex?: number;
 }) {
   const base = tone(brandTone);
   const isHex6 = typeof accentOverride === 'string' && /^#[0-9A-Fa-f]{6}$/.test(accentOverride);
@@ -53,6 +56,11 @@ export function BlockRenderer({
         accentSoft: isHex6 ? `${accentOverride}29` : base.accentSoft,
       }
     : base;
+  // 2026-12-07 디자인 기준: 표지만 가운데, 내지는 좌측 정렬(1080 기준 좌측 여백 96px ≈ 420 기준 37px).
+  // 바깥 상자들이 모두 left:28 이라 여기서 9px 를 더해 37px 를 맞춘다.
+  const align: 'center' | 'left' = pageIndex === 0 ? 'center' : 'left';
+  // 골드는 큰 제목·큰 숫자(1080 기준 50px↑ ≈ 420 기준 20px↑)에만. 작은 글자는 흰색 0.9
+  const SMALL_TEXT = 'rgba(255,255,255,0.9)';
   const [isDragging, setIsDragging] = useState(false);
   const [activeDragIndex, setActiveDragIndex] = useState<number | null>(null);
   const dragStartRef = useRef<{ index: number; startY: number; startOffset: number } | null>(null);
@@ -225,6 +233,9 @@ export function BlockRenderer({
           flexDirection: 'column',
           gap: 12,
           width: '100%',
+          textAlign: align,
+          paddingLeft: align === 'left' ? 9 : 0,
+          boxSizing: 'border-box',
           transform: fitScale < 1 ? `scale(${fitScale})` : undefined,
           transformOrigin: 'bottom center',
         }}
@@ -242,8 +253,8 @@ export function BlockRenderer({
                   fontSize: 11,
                   fontWeight: 700,
                   letterSpacing: 4,
-                  color: c.accent,
-                  textAlign: 'center',
+                  color: SMALL_TEXT,
+                  textAlign: align,
                   textTransform: 'uppercase',
                   marginBottom: 4,
                 }}
@@ -256,7 +267,7 @@ export function BlockRenderer({
           case 'headline':
             innerContent = (
               <div style={{
-                fontSize: titleStyle?.fontSize ?? 32,
+                fontSize: titleStyle?.fontSize ?? 40,
                 fontWeight: titleStyle?.fontWeight ?? '900',
                 fontFamily: titleStyle?.fontFamily ?? undefined,
                 color: titleStyle?.color ?? '#fff',
@@ -265,7 +276,10 @@ export function BlockRenderer({
                 textAlign: titleStyle?.align ?? undefined,
               }}>
                 {b.text}
-                {b.accentText && <span style={{ color: c.accent }}> {b.accentText}</span>}
+                {/* 강조어는 마지막 줄로 떼어 골드로 — 질문(흰색) → 팩트(골드). 제목이 작으면 골드 대신 흰색 */}
+                {b.accentText && (
+                  <span style={{ display: 'block', color: (titleStyle?.fontSize ?? 40) >= 20 ? c.accent : SMALL_TEXT }}>{b.accentText}</span>
+                )}
               </div>
             );
             break;
@@ -276,7 +290,7 @@ export function BlockRenderer({
                 fontSize: subtitleStyle?.fontSize ?? 15,
                 fontWeight: subtitleStyle?.fontWeight ?? '400',
                 fontFamily: subtitleStyle?.fontFamily ?? undefined,
-                color: subtitleStyle?.color ?? 'rgba(255,255,255,0.7)',
+                color: subtitleStyle?.color ?? 'rgba(255,255,255,0.85)',
                 lineHeight: subtitleStyle?.lineHeight ?? 1.4,
                 letterSpacing: subtitleStyle?.letterSpacing != null ? `${subtitleStyle.letterSpacing}px` : undefined,
                 textAlign: subtitleStyle?.align ?? undefined,
@@ -305,19 +319,25 @@ export function BlockRenderer({
             break;
 
           case 'compareTable':
+            // 표 전체에 색을 넣지 않는다. 핵심 행(highlight) 한 줄만 골드 바탕 + 검정 글씨로 뒤집는다
             innerContent = (
-              <div style={{ ...panel, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div style={{ ...panel, padding: 10, display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {b.rows.map((r, j) => (
-                  <div key={j} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div key={j} style={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12,
+                    padding: '8px 10px', borderRadius: 10,
+                    background: r.highlight ? c.accent : 'transparent',
+                  }}>
                     <span style={{
                       fontSize: bulletStyle?.fontSize ?? 15,
                       fontWeight: r.highlight ? 800 : (bulletStyle?.fontWeight ?? '500'),
                       fontFamily: bulletStyle?.fontFamily ?? undefined,
-                      color: r.highlight ? '#fff' : (bulletStyle?.color ?? 'rgba(255,255,255,0.75)'),
+                      color: r.highlight ? '#111' : (bulletStyle?.color ?? SMALL_TEXT),
                       lineHeight: bulletStyle?.lineHeight ?? 1.4,
                       letterSpacing: bulletStyle?.letterSpacing != null ? `${bulletStyle.letterSpacing}px` : undefined,
+                      textAlign: 'left',
                     }}>{r.label}</span>
-                    <span style={{ fontSize: r.highlight ? 22 : 17, fontWeight: 800, color: r.highlight ? c.accent : '#fff' }}>{r.value}</span>
+                    <span style={{ fontSize: r.highlight ? 20 : 17, fontWeight: 800, color: r.highlight ? '#111' : '#fff', flexShrink: 0 }}>{r.value}</span>
                   </div>
                 ))}
               </div>
@@ -333,7 +353,7 @@ export function BlockRenderer({
                     <div key={j} style={{ display: 'flex', gap: 12 }}>
                       <div style={{ width: 10, height: 10, marginTop: 5, borderRadius: 999, background: dot, flexShrink: 0 }} />
                       <div>
-                        <div style={{ fontSize: 12, fontWeight: 700, color: dot }}>{it.date}</div>
+                        <div style={{ fontSize: 12, fontWeight: 700, color: it.state === 'active' ? SMALL_TEXT : dot }}>{it.date}</div>
                         <div style={{
                           fontSize: bulletStyle?.fontSize ? bulletStyle.fontSize + 2 : 16,
                           fontWeight: bulletStyle?.fontWeight ?? '700',
@@ -401,29 +421,37 @@ export function BlockRenderer({
             );
             break;
 
-          case 'badgeRow':
+          case 'badgeRow': {
+            // 알약은 핵심 숫자 하나만(숫자가 든 첫 배지). 나머지는 '·' 로 이은 글자
+            const keyIdx = b.badges.findIndex(bd => /\d/.test(bd.text));
+            const rest = b.badges.filter((_, j) => j !== keyIdx).map(bd => bd.text);
+            const fontSize = bulletStyle?.fontSize ?? 13;
             innerContent = (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {b.badges.map((bd, j) => {
-                  const bg = bd.tone === 'green' ? 'rgba(91,208,138,0.16)' : bd.tone === 'neutral' ? 'rgba(255,255,255,0.10)' : c.accentSoft;
-                  const fg = bd.tone === 'green' ? c.good : bd.tone === 'neutral' ? 'rgba(255,255,255,0.85)' : c.accent;
-                  return (
-                    <span key={j} style={{
-                      fontSize: bulletStyle?.fontSize ?? 13,
-                      fontWeight: bulletStyle?.fontWeight ?? '700',
-                      fontFamily: bulletStyle?.fontFamily ?? undefined,
-                      color: fg,
-                      background: bg,
-                      border: `1px solid ${bg}`,
-                      padding: '6px 14px',
-                      borderRadius: 999,
-                      letterSpacing: bulletStyle?.letterSpacing != null ? `${bulletStyle.letterSpacing}px` : undefined,
-                    }}>{bd.text}</span>
-                  );
-                })}
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, justifyContent: align === 'center' ? 'center' : 'flex-start' }}>
+                {keyIdx >= 0 && (
+                  <span style={{
+                    fontSize,
+                    fontWeight: 800,
+                    fontFamily: bulletStyle?.fontFamily ?? undefined,
+                    color: '#111',
+                    background: c.accent,
+                    padding: '6px 14px',
+                    borderRadius: 999,
+                  }}>{b.badges[keyIdx].text}</span>
+                )}
+                {rest.length > 0 && (
+                  <span style={{
+                    fontSize,
+                    fontWeight: bulletStyle?.fontWeight ?? '600',
+                    fontFamily: bulletStyle?.fontFamily ?? undefined,
+                    color: SMALL_TEXT,
+                    letterSpacing: bulletStyle?.letterSpacing != null ? `${bulletStyle.letterSpacing}px` : undefined,
+                  }}>{rest.join(' · ')}</span>
+                )}
               </div>
             );
             break;
+          }
 
           case 'sourceNote':
             innerContent = (
@@ -433,7 +461,7 @@ export function BlockRenderer({
                 fontFamily: bulletStyle?.fontFamily ?? undefined,
                 color: bulletStyle?.color ?? 'rgba(255,255,255,0.4)',
                 letterSpacing: bulletStyle?.letterSpacing != null ? `${bulletStyle.letterSpacing}px` : undefined,
-                textAlign: 'center',
+                textAlign: align,
               }}>{b.text}</div>
             );
             break;

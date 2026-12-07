@@ -5,6 +5,7 @@ import { HybridRenderer } from '@/components/cardnews/HybridRenderer';
 import { NewspaperRenderer } from '@/components/cardnews/NewspaperRenderer';
 import { ImpactRenderer } from '@/components/cardnews/ImpactRenderer';
 import { BlockRenderer } from '@/components/cardnews/BlockRenderer';
+import { PageBand, TextScrim, PHOTO_OVERLAY_V2 } from '@/components/cardnews/PageBand';
 
 // 서버(헤드리스 크롬)가 카드를 캡처할 화면.
 //
@@ -48,7 +49,8 @@ type Page = {
 // 사진 + 가독성용 어두운 오버레이 + BlockRenderer.
 // BlockRenderer 는 보호 파일이라 고치지 않고 불러다 쓴다. 편집기 쪽 표시는 따로 정한다.
 // 클래스(Tailwind) 대신 같은 값을 inline 으로 적었다 — 이 화면은 다른 분기들도 inline 이다.
-const PHOTO_OVERLAY = 'linear-gradient(to top, rgba(0,0,0,0.88) 55%, rgba(0,0,0,0.40) 100%)';
+// 2026-12-07: 0.88 로 덮으면 조감도가 죽어 0.55 + 글자 뒤 국소 스크림(TextScrim)으로 바꿨다
+const PHOTO_OVERLAY = PHOTO_OVERLAY_V2;
 
 // 2026-11-22: 사진 카드 글자가 □(NO GLYPH)로 찍혔다. BlockRenderer 는 글꼴을 따로 정하지 않아
 // body(Inter, 라틴 전용)를 물려받는데, 서버 크롬(Vercel Linux)에는 한글 시스템 글꼴이 없다.
@@ -63,7 +65,7 @@ function photoOf(p: Page): string | undefined {
   return undefined;
 }
 
-function PhotoCard({ page, photo }: { page: Page; photo: string }) {
+function PhotoCard({ page, photo, index, total }: { page: Page; photo: string; index: number; total: number }) {
   const offsetY = page.blocksOffsetY ?? 70;
   return (
     <div style={{ position: 'absolute', inset: 0, fontFamily: PHOTO_FONT }}>
@@ -75,6 +77,8 @@ function PhotoCard({ page, photo }: { page: Page; photo: string }) {
         style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
       />
       <div style={{ position: 'absolute', inset: 0, background: page.overlay || PHOTO_OVERLAY }} />
+      <TextScrim />
+      <PageBand index={index} total={total} />
       <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
         <div
           style={{
@@ -94,6 +98,7 @@ function PhotoCard({ page, photo }: { page: Page; photo: string }) {
               blocks={(page.blocks || []) as never}
               brandTone={page.brandTone}
               availableHeight={Math.floor((525 * offsetY) / 100 - 40)}
+              pageIndex={index}
               titleStyle={page.titleStyle}
               subtitleStyle={page.subtitleStyle}
               bulletStyle={page.bulletStyle}
@@ -183,7 +188,7 @@ export default function CaptureSheet({ pages }: { pages: Page[] }) {
           }}
         >
           {photoOf(p) ? (
-            <PhotoCard page={p} photo={photoOf(p)!} />
+            <PhotoCard page={p} photo={photoOf(p)!} index={i} total={pages.length} />
           ) : p.styleVariant === 'hybridPaper' ? (
             <NewspaperRenderer blocks={(p.blocks || []) as never} scale={CAPTURE_SCALE} index={i} noteLabel={p.noteLabel} noteNumber={p.noteNumber} />
           ) : p.styleVariant === 'impact' ? (

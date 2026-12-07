@@ -310,6 +310,28 @@ async function createContainerWithRetry(
  * 예전에는 고정 2초 뒤 한 번만 확인해서, 10장짜리처럼 오래 걸리는 건
  * 멀쩡한데도 "이미지 처리 중입니다. 잠시 후 다시 시도하세요"로 실패 처리됐다.
  */
+/**
+ * media_publish 가 돌려주는 id 는 미디어 숫자 id 라 instagram.com/p/<id>/ 로 붙이면 깨진 링크가 된다.
+ * 발행 직후 permalink 를 한 번 조회한다. permalink 가 없으면 shortcode 로 만들고,
+ * 조회가 실패하면 예전 링크로 둔다(발행 자체는 이미 성공했으므로 여기서 실패로 돌리지 않는다).
+ */
+async function instagramPermalink(mediaId: string, authHeader: Record<string, string>): Promise<string> {
+  const fallback = `https://www.instagram.com/p/${mediaId}/`;
+  try {
+    const res = await fetch(`${IG_API}/${mediaId}?fields=permalink,shortcode`, {
+      headers: { Authorization: authHeader.Authorization },
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (typeof data.permalink === 'string' && data.permalink.startsWith('https://')) return data.permalink;
+    if (typeof data.shortcode === 'string' && /^[\w-]+$/.test(data.shortcode)) return `https://www.instagram.com/p/${data.shortcode}/`;
+    console.warn('[Instagram] permalink 조회 결과에 링크가 없습니다:', JSON.stringify(data).slice(0, 200));
+  } catch (e: any) {
+    console.warn('[Instagram] permalink 조회 실패:', e?.message);
+  }
+  return fallback;
+}
+
 async function waitForContainer(
   containerId: string,
   headers: Record<string, string>,
@@ -470,7 +492,7 @@ async function uploadToInstagram(
     });
     const pubData = await pubRes.json();
     if (pubData.error) return { success: false, error: `Instagram 발행 실패: ${pubData.error.message}` };
-    return { success: true, url: `https://www.instagram.com/p/${pubData.id}/` };
+    return { success: true, url: await instagramPermalink(pubData.id, authHeader) };
   } catch (e: any) {
     return { success: false, error: e.message };
   }

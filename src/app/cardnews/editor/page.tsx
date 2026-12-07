@@ -20,6 +20,7 @@ import { NewspaperRenderer } from '@/components/cardnews/NewspaperRenderer';
 import { ImpactRenderer } from '@/components/cardnews/ImpactRenderer';
 import { HybridThumb } from '@/components/cardnews/HybridThumb';
 import { BlockRenderer } from '@/components/cardnews/BlockRenderer';
+import { PageBand, TextScrim } from '@/components/cardnews/PageBand';
 import { SlideFrame } from '@/components/cardnews/SlideFrame';
 import { FONTS, GOOGLE_FONTS_URL } from '@/lib/cardnews/fonts';
 import { pagesToBlogSource } from '@/lib/cardnews/pagesToBlogSource';
@@ -4344,7 +4345,7 @@ export default function EditorPage() {
             ref={el => { captureRefs.current[pg.id] = el; }}
             style={{ width: 420, height: Math.round(420 * ratioHeightFactor), position: 'relative', overflow: 'hidden' }}
           >
-            <CardView page={pg} bgImage={pageImages[pg.id] ?? pg.bgImage} logo={brandKit?.logo} index={idx} />
+            <CardView page={pg} bgImage={pageImages[pg.id] ?? pg.bgImage} logo={brandKit?.logo} index={idx} total={pagesData.length} />
           </div>
         ))}
       </div>
@@ -4689,6 +4690,8 @@ export default function EditorPage() {
                         }}
                       />
                       <div className="absolute inset-0" style={{ background: pageData.overlay, opacity: (pageData.overlayOpacity ?? 100) / 100 }} />
+                      <TextScrim />
+                      <PageBand index={safePageIndex} total={pagesData.length} />
                       {(pageData.bgBrightness ?? 0) > 0 && (
                         <div className="absolute inset-0" style={{ background: `rgba(0,0,0,${(pageData.bgBrightness ?? 0) / 100})` }} />
                       )}
@@ -4727,6 +4730,7 @@ export default function EditorPage() {
                                 brandTone={pageData.brandTone}
                                 editable={true}
                                 availableHeight={Math.floor(canvasW * ratioHeightFactor * (pageData.blocksOffsetY ?? 70) / 100 - 40)}
+                                pageIndex={safePageIndex}
                                 isDraggingParent={isDraggingBlocks}
                                 onBlockOffsetChange={(index, offsetY) => {
                                   const updatedBlocks = [...(pageData.blocks || [])];
@@ -5391,7 +5395,7 @@ const LayoutTemplateIcon = ({ size }: { size: number }) => (
   </svg>
 );
 // ─── CardView (시각 전용, 캡처/썸네일용 — 420px 기준) ───────────────────────
-function CardView({ page, bgImage, logo, index = 0 }: { page: PageData; bgImage: string; logo?: string; index?: number }) {
+function CardView({ page, bgImage, logo, index = 0, total = 1 }: { page: PageData; bgImage: string; logo?: string; index?: number; total?: number }) {
   // AI가 그린 카드 이미지는 그 자체가 완성된 카드다 — 오버레이·텍스트를 덧그리지 않는다
   if (page.styleVariant === 'image') {
     return (
@@ -5464,6 +5468,8 @@ function CardView({ page, bgImage, logo, index = 0 }: { page: PageData; bgImage:
         }}
       />
       <div className="absolute inset-0" style={{ background: page.overlay, opacity: (page.overlayOpacity ?? 100) / 100 }} />
+      <TextScrim />
+      <PageBand index={index} total={total} />
       {(page.bgBrightness ?? 0) > 0 && (
         <div className="absolute inset-0" style={{ background: `rgba(0,0,0,${(page.bgBrightness ?? 0) / 100})` }} />
       )}
@@ -5492,6 +5498,7 @@ function CardView({ page, bgImage, logo, index = 0 }: { page: PageData; bgImage:
                 blocks={page.blocks}
                 brandTone={page.brandTone}
                 availableHeight={Math.floor(525 * (page.blocksOffsetY ?? 70) / 100 - 40)}
+                pageIndex={index}
                 titleStyle={page.titleStyle}
                 subtitleStyle={page.subtitleStyle}
                 bulletStyle={page.bulletStyle}
@@ -5831,6 +5838,8 @@ function FullscreenEditor({
                         }}
                       />
                       <div className="absolute inset-0" style={{ background: pageData.overlay, opacity: (pageData.overlayOpacity ?? 100) / 100 }} />
+                      <TextScrim />
+                      <PageBand index={safeFsPageIndex} total={pagesData.length} />
                       {(pageData.bgBrightness ?? 0) > 0 && (
                         <div className="absolute inset-0" style={{ background: `rgba(0,0,0,${(pageData.bgBrightness ?? 0) / 100})` }} />
                       )}
@@ -5867,6 +5876,7 @@ function FullscreenEditor({
                               blocks={pageData.blocks}
                               brandTone={pageData.brandTone}
                               availableHeight={Math.floor(canvasW * 1.25 * (pageData.blocksOffsetY ?? 70) / 100 - 40)}
+                              pageIndex={safeFsPageIndex}
                               titleStyle={pageData.titleStyle}
                               subtitleStyle={pageData.subtitleStyle}
                               bulletStyle={pageData.bulletStyle}
@@ -6421,7 +6431,7 @@ function SaveDesignModal({
                   <div key={pg.id} className="flex flex-col gap-1.5">
                     <span className="text-[11px] font-semibold text-gray-500 text-center">{pageLabels[idx] || `페이지 ${pg.id}`}</span>
                     <div className="relative overflow-hidden rounded-lg shadow-md border border-gray-200" style={{ width: 140, height: 175 }}>
-                      <CardView page={pg} bgImage={pageImages[pg.id] ?? pg.bgImage} index={idx} />
+                      <CardView page={pg} bgImage={pageImages[pg.id] ?? pg.bgImage} index={idx} total={pagesData.length} />
                     </div>
                   </div>
                 ))}

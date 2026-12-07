@@ -121,7 +121,7 @@ function DesignCard({ page, part, bottomInset = 0, index = 0 }: { page: any; par
         )
       )}
       {part !== 'bg' && (blocks.length
-        ? <BlocksLayer page={page} bottomInset={bottomInset} />
+        ? <BlocksLayer page={page} bottomInset={bottomInset} index={index} />
         : <LegacyText page={page} bottomInset={bottomInset} />)}
     </>
   );
@@ -131,7 +131,7 @@ function DesignCard({ page, part, bottomInset = 0, index = 0 }: { page: any; par
  * 카드뉴스 blocks — 편집기 CardView / 서버 CaptureSheet 와 같은 자리.
  * BlockRenderer 는 420 좌표 그대로 쓰고, 바깥 상자에서 배율만 준다.
  */
-function BlocksLayer({ page, bottomInset = 0 }: { page: any; bottomInset?: number }) {
+function BlocksLayer({ page, bottomInset = 0, index = 0 }: { page: any; bottomInset?: number; index?: number }) {
   const offsetY = page.blocksOffsetY ?? 70;
   // 자막 자리를 비워 둘 때는 글이 그 위에서 끝나게 한다(자막과 겹치지 않게)
   const reserve = Math.min(bottomInset, CARD_H * offsetY / 100 * 0.55);
@@ -157,6 +157,7 @@ function BlocksLayer({ page, bottomInset = 0 }: { page: any; bottomInset?: numbe
           titleStyle={page.titleStyle}
           subtitleStyle={page.subtitleStyle}
           bulletStyle={page.bulletStyle}
+          pageIndex={index}
         />
       </div>
     </div>

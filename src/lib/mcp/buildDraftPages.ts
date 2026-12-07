@@ -1,5 +1,6 @@
 import type { SlideBlock, BrandTone } from '@/lib/cardnews/blocks';
 import { tone } from '@/lib/cardnews/theme';
+import { PHOTO_OVERLAY_V2 } from '@/components/cardnews/PageBand';
 import { normalizeHeadlines } from '@/lib/cardnews/normalizeHeadline';
 import { resolveStamp, type DraftStyle } from '@/lib/mcp/exactSlides';
 
@@ -57,7 +58,7 @@ export type DraftPage = {
 export type { DraftStyle };
 
 // 사진 위 글자가 읽히도록 까는 어두운 그라데이션. 값은 generateDraft.ts 의 OVERLAY 와 같다.
-const PHOTO_OVERLAY = 'linear-gradient(to top, rgba(0,0,0,0.88) 55%, rgba(0,0,0,0.40) 100%)';
+const PHOTO_OVERLAY = PHOTO_OVERLAY_V2;
 
 const VARIANT = { note: 'hybrid', impact: 'impact', paper: 'hybridPaper' } as const;
 const BG_LABEL = { note: '노트(빠름)', impact: '노트(빠름)', paper: '신문(빠름)' } as const;

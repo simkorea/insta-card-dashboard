@@ -9,6 +9,7 @@ import { normalizeHeadlines } from '@/lib/cardnews/normalizeHeadline';
 import { notebookFactsFromBlocks } from '@/lib/notebookImage/factsFromBlocks';
 import { readCardBlocks } from '@/lib/cardnews/readCardBlocks';
 import { extractJson } from '@/lib/blog/extractJson';
+import { PHOTO_OVERLAY_V2 } from '@/components/cardnews/PageBand';
 import { findSitePhoto, loadSitePhotoIndex } from '@/lib/newsCardnews/siteImage';
 
 // 아침 브리핑 본문 → 카드뉴스 "초안"을 만들어 내 보관함(card_designs)에 저장한다.
@@ -30,7 +31,8 @@ export type DraftResult =
   | { ok: true; skipped: false; designId: string; name: string; slides: number }
   | { ok: false; error: string; status: number };
 
-const OVERLAY = 'linear-gradient(to top, rgba(0,0,0,0.88) 55%, rgba(0,0,0,0.40) 100%)';
+// 2026-12-07: 0.88 은 사진이 죽는다 — 0.55 + 글자 뒤 국소 스크림(렌더 쪽 TextScrim)
+const OVERLAY = PHOTO_OVERLAY_V2;
 const ACCENT = '#E9B949';
 // 장수는 그날 쓸 만한 기사 수에 맞춘다.
 // 예전에는 5장 고정이라 관련 기사가 8건 나온 날에도 3건이 그냥 버려졌다.
@@ -478,7 +480,7 @@ ${sourceBlock}`;
     blocksOffsetY: 90,
     handle: '@aptshowhome',
     imageKeyword: card.imageKeyword,
-    titleStyle: { fontFamily: 'Noto Sans KR', fontWeight: '900', fontSize: 32, letterSpacing: -0.5, color: '#FFFFFF' },
+    titleStyle: { fontFamily: 'Noto Sans KR', fontWeight: '900', fontSize: 40, letterSpacing: -0.5, color: '#FFFFFF' },
     subtitleStyle: { fontFamily: 'Noto Sans KR', fontWeight: '400', fontSize: 15, color: '#E5E7EB' },
     bulletStyle: { fontFamily: 'Noto Sans KR', fontWeight: '600', fontSize: 15, lineHeight: 1.35, color: '#FFFFFF' },
   }));
@@ -555,7 +557,7 @@ ${sourceBlock}`;
     blocksOffsetY: 78,
     handle: '@aptshowhome',
     imageKeyword: '',
-    titleStyle: { fontFamily: 'Noto Sans KR', fontWeight: '900', fontSize: 32, letterSpacing: -0.5, color: '#FFFFFF' },
+    titleStyle: { fontFamily: 'Noto Sans KR', fontWeight: '900', fontSize: 40, letterSpacing: -0.5, color: '#FFFFFF' },
     subtitleStyle: { fontFamily: 'Noto Sans KR', fontWeight: '400', fontSize: 15, color: '#E5E7EB' },
     bulletStyle: { fontFamily: 'Noto Sans KR', fontWeight: '600', fontSize: 15, lineHeight: 1.35, color: '#FFFFFF' },
   });
