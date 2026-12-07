@@ -65,7 +65,7 @@ export async function scheduleTodayNewsCardnews(budgetMs = 120_000): Promise<Aut
   // 9/8 은 크론 자체가 아예 실행되지 않았다 — 그날은 카드뉴스도 인스타도
   // 블로그도 통째로 빈다. 여기서 이어 만들면 그날치를 살릴 수 있다.
   //
-  // 아침과 같은 hybrid 로 만든다. AI 그림은 장당 약 ₩270 이 든다 —
+  // 아침과 같은 사진 배경(Unsplash 검색, 무료)으로 만든다. AI 그림은 장당 약 ₩270 이 든다 —
   // 사람이 누르지 않은 자동 경로에서는 돈이 나가는 길로 가지 않는다.
   if (!design) {
     console.warn('[AutoSchedule] 오늘 초안이 없어 지금 만듭니다 (아침 크론에서 빠진 것으로 보임)');
@@ -86,7 +86,7 @@ export async function scheduleTodayNewsCardnews(budgetMs = 120_000): Promise<Aut
 
     // (2) 브리핑은 있는데 초안만 없는 경우
     if (!design) {
-      const made = await generateNewsCardnewsDraft({ cardStyle: 'hybrid' });
+      const made = await generateNewsCardnewsDraft({ notebookStyle: false });
       if (!made.ok) {
         return { ok: false, error: `초안이 없어 새로 만들려 했으나 실패: ${made.error}` };
       }

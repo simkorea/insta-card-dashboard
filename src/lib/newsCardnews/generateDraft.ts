@@ -413,9 +413,13 @@ ${sourceBlock}`;
   const kstNow = new Date(Date.now() + 9 * 60 * 60 * 1000);
   const noteNumber = `No.${String(kstNow.getUTCMonth() + 1).padStart(2, '0')}${String(kstNow.getUTCDate()).padStart(2, '0')}`;
 
-  const backgrounds = useNotebook
+  const found = useNotebook
     ? cards.map(() => '')
     : await Promise.all(cards.map(c => searchBackground(c.imageKeyword)));
+  // 사진을 못 찾은 장은 다른 장의 사진으로 채운다 — 비워 두면 그 장만 노트 카드로 그려져 한 세트에 두 모양이 섞인다
+  const anyBg = found.find(Boolean) || '';
+  const backgrounds = found.map(b => b || anyBg);
+  if (!useNotebook) console.log(`[NewsCardnews] 사진 배경 ${found.filter(Boolean).length}/${cards.length}장 검색됨`);
 
   // 한꺼번에 던지면 서로 밀려 호출마다 제한에 걸린다 — 몇 개씩 나눠 돌린다.
   const imgBudget = budget(Math.max(Number(opts?.imageBudgetMs) || 400_000, 30_000));
@@ -520,7 +524,8 @@ ${sourceBlock}`;
     title: string
   ) => ({
     id: kind,
-    bgImage: image || '',
+    // 사진 스타일이면 표지는 첫 기사, 마무리는 마지막 기사의 사진을 깐다
+    bgImage: image || (useNotebook ? '' : (kind === 'cover' ? backgrounds[0] : backgrounds[backgrounds.length - 1]) || ''),
     bgLabel: isHybrid ? (hybridVariant === 'hybridPaper' ? '신문(빠름)' : '노트(빠름)') : useNotebook ? (cardStyle === 'newspaper' ? '신문 지면' : '손글씨 노트') : '배경 이미지',
     overlay: image ? '' : useNotebook ? '' : OVERLAY,
     ratio: '4:5',

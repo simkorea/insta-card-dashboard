@@ -287,7 +287,7 @@ ${adSectionMarkdown(adPerformance)}`;
         await recordRun("cardnews", false, cardnews.error, Date.now() - startedAt);
       } else {
         const t0 = Date.now();
-        const draft = await generateNewsCardnewsDraft({ cardStyle: "hybrid" });
+        const draft = await generateNewsCardnewsDraft({ notebookStyle: false });
         cardnews = draft.ok
           ? { ok: true, name: draft.name, slides: "slides" in draft ? draft.slides : undefined }
           : { ok: false, error: draft.error };
