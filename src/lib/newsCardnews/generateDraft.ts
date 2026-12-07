@@ -9,6 +9,7 @@ import { normalizeHeadlines } from '@/lib/cardnews/normalizeHeadline';
 import { notebookFactsFromBlocks } from '@/lib/notebookImage/factsFromBlocks';
 import { readCardBlocks } from '@/lib/cardnews/readCardBlocks';
 import { extractJson } from '@/lib/blog/extractJson';
+import { findSitePhoto, loadSitePhotoIndex } from '@/lib/newsCardnews/siteImage';
 
 // 아침 브리핑 본문 → 카드뉴스 "초안"을 만들어 내 보관함(card_designs)에 저장한다.
 // 장수는 그날 쓸 만한 기사 수를 따라간다 (3~10장).
@@ -19,6 +20,8 @@ type GeneratedCard = {
   title: string;
   body: string;
   imageKeyword: string;
+  // 기사가 특정 분양 단지 하나를 다루면 그 단지 이름. 배경 사진을 그 현장 그림으로 바꾸는 데만 쓴다
+  siteName?: string;
   blocks: SlideBlock[];
 };
 
@@ -285,7 +288,7 @@ ${toneBlock}
 {
   "title": "이 카드뉴스 세트의 제목 (20자 이내, 날짜·요일은 쓰지 말 것)",
   "cards": [
-    { "page": 1, "title": "슬라이드 제목", "body": "요약 텍스트", "imageKeyword": "Unsplash 검색용 영어 키워드",
+    { "page": 1, "title": "슬라이드 제목", "body": "요약 텍스트", "imageKeyword": "Unsplash 검색용 영어 키워드", "siteName": "기사가 특정 분양 단지 하나를 다루면 기사에 적힌 단지 이름 그대로, 아니면 빈 문자열",
       "blocks": [ { "type": "eyebrow", "text": "TODAY" }, { "type": "headline", "text": "핵심 제목", "accentText": "강조어" } ] }
   ]
 }
@@ -417,6 +420,16 @@ ${sourceBlock}`;
     ? cards.map(() => '')
     : await Promise.all(cards.map(c => searchBackground(c.imageKeyword)));
   // 사진을 못 찾은 장은 다른 장의 사진으로 채운다 — 비워 두면 그 장만 노트 카드로 그려져 한 세트에 두 모양이 섞인다
+  // 특정 현장 기사는 우리 컴퓨터에서 올린 그 현장 조감도를 쓴다(scripts/upload-site-photos.mjs). 없으면 위의 무료 사진 그대로
+  if (!useNotebook && cards.some(c => c.siteName?.trim())) {
+    const idx = await loadSitePhotoIndex(process.env.NEXT_PUBLIC_SUPABASE_URL!);
+    cards.forEach((c, i) => {
+      const hit = c.siteName?.trim() ? findSitePhoto(c.siteName.trim(), idx) : null;
+      if (!hit) return;
+      found[i] = hit.url;
+      console.log(`[NewsCardnews] ${i + 1}장 현장 조감도: ${c.siteName} ← ${hit.name}`);
+    });
+  }
   const anyBg = found.find(Boolean) || '';
   const backgrounds = found.map(b => b || anyBg);
   if (!useNotebook) console.log(`[NewsCardnews] 사진 배경 ${found.filter(Boolean).length}/${cards.length}장 검색됨`);
