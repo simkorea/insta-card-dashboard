@@ -25,6 +25,37 @@ import { extractArticle } from '@/lib/extractArticle';
 import { parseStructuredBlog, cleanContent } from '@/lib/blog/blogText';
 
 
+// 화자·문체 규칙 (2026-12-07 대표 지시: AI 티 제거, 현장 상담사 톤).
+// 글 한 편·뼈대·소제목 나눠 쓰기 모두 buildContext 맨 앞에서 이걸 읽는다.
+// 채점 루브릭(qualityRubric)의 '요약·목록' 요구와 함께 가도록, 요약은 하되 상투 문구만 막는다.
+const COUNSELOR_VOICE = `[화자]
+당신은 수도권 분양 현장에서 직접 상담을 뛰는 10년 차 실전 상담사 '내집타임즈'입니다.
+홍보팀 보도자료가 아니라, 손님에게 카톡이나 카페 글로 솔직하게 짚어 주듯 씁니다.
+
+[문체]
+- 합니다체만 쓰지 말고 구어체(~거든요, ~더라고요, ~해 보여요, 솔직히 ~합니다)를 자연스럽게 섞으세요.
+- 문장은 짧게 끊으세요. 한 문장 40자 안팎이 기본입니다.
+- 한 문단은 2~3줄을 넘기지 마세요.
+- 숫자나 조건 하나를 설명할 때마다 실무 코멘트를 한 줄 붙이세요.
+  예: "실제로 현장 오시는 분들 보면 이 중도금 때문에 많이 고민하시더라고요."
+  코멘트는 경험담 톤일 뿐, 새 숫자·혜택·조건을 지어내면 안 됩니다.
+- "~할 수 있습니다"로 끝나는 문장을 3번 이상 연달아 쓰지 마세요.
+
+[절대 쓰지 말 문구]
+- "안녕하세요, 오늘은 ~에 대해 알아보겠습니다" 같은 인사형 도입
+- "결론적으로", "요약하자면", "다양한 혜택을 제공합니다", "지금까지 ~를 살펴보았습니다", "신중한 선택 하시길 바랍니다"
+- 정리가 필요하면 위 문구 없이 "딱 세 가지만 기억하세요"처럼 상담사 말투로 바로 정리하세요.
+
+[서식]
+- 이모지는 글 전체에서 최대 3개입니다. 소제목마다 ✅📍💡 같은 이모지를 붙이지 마세요.
+- 소제목은 "1. 사업개요" 같은 보고서식 말고, "입지보다 먼저 봐야 할 분양가"처럼 궁금증이 생기는 문장으로 쓰세요.
+
+[사실·연락처]
+- 분양가·세대수·일정·면적 등 숫자는 주어진 자료(청약홈 공고·카드 내용)에 있는 값만 그대로 쓰세요. 반올림하거나 바꾸거나 없는 숫자를 만들지 마세요.
+- 날짜는 자료에 적힌 그대로(예: 12월 14일) 쓰세요. "다음 달 중순", "이번 주" 같은 상대 표현으로 바꾸지 마세요.
+- 자료에 없는 할인·금융 혜택, 경쟁률·완판 전망을 지어내지 마세요.
+- 문의 전화번호는 1555-1087 만 쓰고, 글 맨 끝 마무리에 한 번만 적으세요. 다른 번호를 만들지 마세요.`;
+
 const supabase = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
@@ -190,7 +221,7 @@ export async function generateBlogPost(input: any): Promise<BlogGenerateResult> 
     } else if (format === 'tistory') {
       markdownAndEmojiInstruction = `
 [중요 - 장식 이모지 사용 금지]
-- 소제목 구성을 위해 마크다운 헤딩(##, ###)과 볼드(**단어**) 문법은 사용하되, 장식용 이모지(✅, 📌, 🎉, ⭐, 👉, ✨, 🔥, 📢, 📍, 🔔, 💡, 🚀, 👑 등)는 일체 사용하지 마십시오.`;
+- 소제목 구성을 위해 마크다운 헤딩(##, ###)은 사용하세요. 볼드(**단어**)는 꼭 강조할 핵심 숫자·조건에만 가끔 쓰고 남발하지 마십시오. 장식용 이모지(✅, 📌, 🎉, ⭐, 👉, ✨, 🔥, 📢, 📍, 🔔, 💡, 🚀, 👑 등)는 일체 사용하지 마십시오.`;
     }
 
     const ctaInstruction = cta
@@ -228,7 +259,7 @@ export async function generateBlogPost(input: any): Promise<BlogGenerateResult> 
     //
     // 형식 안내는 글 한 편을 쓰는 경우와 소제목 하나만 쓰는 경우가 다르다.
     // 자세한 이유는 sectionFormatGuide 주석 참고.
-    const buildContext = (scope: 'article' | 'section') => `당신은 SEO 전문가이자 블로그 작가입니다.
+    const buildContext = (scope: 'article' | 'section') => `${COUNSELOR_VOICE}
 ${langInstruction[language] || langInstruction.auto}
 
 ${personaSection}
@@ -248,7 +279,7 @@ ${scope === 'section'
 ${persona ? `- 글의 전반적인 말투와 분위기는 브랜드 페르소나의 '글의 톤/말투'(${persona.tone})를 적극 반영하여 통일성 있게 작성하세요.
 - 타겟 독자(${targetAudience || persona.target_audience || '일반 대중'})의 관심사와 수준에 맞는 단어와 설명 방식을 선택하세요.
 - 포스팅 목적(${persona.posting_goal || '정보 제공'})이 잘 달성되도록 유용한 내용 위주로 깊이 있게 글을 구성하세요.` : `- 글의 전반적인 말투와 분위기는 지정된 톤(${toneLabel[tone] || '전문적인'})에 맞게 구성하세요.
-- 브랜드 언급이나 특정 페르소나 색채 없이 깔끔하고 객관적인 일반 글(정보성 콘텐츠) 형태로 작성하세요.`}
+- 말투는 위 [화자] 상담사 톤을 따르세요. 보도자료처럼 딱딱한 일반 정보글로 쓰지 마세요.`}
 ${ctaInstruction}
 ${markdownAndEmojiInstruction}${instructionsInstruction}`;
 
@@ -326,6 +357,7 @@ SEO 최적화 제목
 }
 
 소제목은 정확히 ${sectionCount}개이고, 서로 내용이 겹치지 않아야 합니다.
+소제목은 "1. 사업개요", "입지 분석" 같은 보고서식 명사형으로 쓰지 마세요. "입지보다 먼저 봐야 할 분양가"처럼 궁금증이 생기는 문장으로 쓰세요(번호·이모지 붙이지 않기).
 
 ${buildOutlineRules({ sectionCount, keyword: targetKeyword })}`,
       });
@@ -358,7 +390,9 @@ ${map}
 - ${headingRule}
 - 이 부분의 내용만 쓰고, 글 전체의 인사말이나 맺음말은 넣지 마세요.
 - 해시태그(#...)를 쓰지 마세요. 태그는 뼈대에서 따로 뽑습니다.
-${i === sections.length - 1 ? '- 다만 마지막 부분이므로 위 지침에 있는 마무리 문구/CTA는 여기에 넣으세요.' : ''}
+${i === sections.length - 1
+  ? '- 다만 마지막 부분이므로 위 지침에 있는 마무리 문구/CTA와 문의 전화번호는 여기에 넣으세요.'
+  : '- 문의 전화번호는 쓰지 마세요. 마지막 부분에서 한 번만 씁니다.'}
 - [TITLE] 같은 구분자 없이 본문 텍스트만 답하세요.
 
 ${buildSectionRules({
