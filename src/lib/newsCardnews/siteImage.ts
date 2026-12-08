@@ -18,12 +18,34 @@ export function normalizeSiteName(name: string): string {
   return name.replace(/\([^)]*\)/g, '').replace(/[^0-9A-Za-z가-힣]/g, '').toLowerCase();
 }
 
-/** 한쪽이 다른 쪽을 품으면 같은 현장으로 본다. 너무 짧은 이름("더샵")은 엉뚱한 곳에 붙으므로 4자 미만은 거절. */
+// 단지 이름에 자주 나오는 영어 단어의 한글 읽기. 없는 단어는 알파벳 한 글자씩 읽는다("THE S" → "더에스", "SK" → "에스케이").
+// shortcut: 사전에 없는 영어 단어는 글자 읽기라 실제 발음과 다를 수 있다 — 안 맞는 현장이 나오면 여기에 단어를 더한다.
+const EN_WORDS: Record<string, string> = {
+  the: '더', park: '파크', view: '뷰', sky: '스카이', city: '시티', hills: '힐스', hill: '힐', one: '원',
+  first: '퍼스트', central: '센트럴', river: '리버', palace: '팰리스', tower: '타워', home: '홈', star: '스타',
+  prugio: '푸르지오', hillstate: '힐스테이트', ipark: '아이파크', xi: '자이', lotte: '롯데', castle: '캐슬',
+  sharp: '샵', suite: '스위트', forena: '포레나', raemian: '래미안', bay: '베이', ocean: '오션',
+  front: '프론트', grand: '그랜드', royal: '로얄', ville: '빌', village: '빌리지', valley: '밸리', high: '하이',
+  new: '뉴', town: '타운', square: '스퀘어', hue: '휴', signature: '시그니처', prime: '프라임', edu: '에듀',
+};
+const EN_LETTERS: Record<string, string> = {
+  a: '에이', b: '비', c: '씨', d: '디', e: '이', f: '에프', g: '지', h: '에이치', i: '아이', j: '제이', k: '케이', l: '엘', m: '엠',
+  n: '엔', o: '오', p: '피', q: '큐', r: '알', s: '에스', t: '티', u: '유', v: '브이', w: '더블유', x: '엑스', y: '와이', z: '제트',
+};
+
+/** 영어 부분을 한글 읽기로 바꾼 이름. "일광 THE S" → "일광더에스", "e편한세상" → "이편한세상" */
+export function koreanReading(name: string): string {
+  const replaced = name
+    .replace(/\([^)]*\)/g, '')
+    .replace(/[A-Za-z]+/g, w => EN_WORDS[w.toLowerCase()] ?? [...w.toLowerCase()].map(c => EN_LETTERS[c]).join(''));
+  return normalizeSiteName(replaced);
+}
+
+/** 한쪽이 다른 쪽을 품으면 같은 현장으로 본다. 너무 짧은 이름("더샵")은 엉뚱한 곳에 붙으므로 4자 미만은 거절.
+ *  영어·한글 표기가 섞여도("일광 THE S" ↔ "일광 더 에스") 맞도록 한글 읽기로도 한 번 더 비교한다. */
 export function sameSite(a: string, b: string): boolean {
-  const x = normalizeSiteName(a);
-  const y = normalizeSiteName(b);
-  if (x.length < 4 || y.length < 4) return false;
-  return x.includes(y) || y.includes(x);
+  const contains = (x: string, y: string) => x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x));
+  return contains(normalizeSiteName(a), normalizeSiteName(b)) || contains(koreanReading(a), koreanReading(b));
 }
 
 export type SitePhoto = { name: string; url: string };
