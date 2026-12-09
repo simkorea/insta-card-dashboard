@@ -68,6 +68,15 @@ export const callOpenRouter = callAI;
 // qwen3.8-27b 는 뉴스에 없는 수치("평당 6.2억 돌파")를 지어냈다.
 // 분당 한도가 요청의 max_tokens 까지 치므로 출력 한도를 4000 으로 묶고,
 // 생각은 low 로 줄인다(10장 초안이 약 1,700토큰으로 끝났다).
+// 분당 8,000토큰 한도는 입력 + max_tokens 합으로 계산되어 넘으면 413 으로 거절된다.
+// 입력이 긴 카드뉴스(뉴스 10건)는 출력 한도를 4000 으로 고정하면 합이 8,000 을 넘으므로,
+// 입력 크기에 맞춰 출력 한도를 줄인다. 한글은 글자당 약 0.8토큰으로 넉넉히 잡는다.
+// shortcut: 추정치라 입력이 ~6,000자를 넘으면 최소 1500 으로도 413 가능, 그땐 뉴스 건수를 줄일 것.
+function groqOutputBudget(inputChars: number, maxTokens?: number): number {
+  const room = 7600 - Math.ceil(inputChars * 0.8);
+  return Math.max(1500, Math.min(maxTokens ?? 4000, 4000, room));
+}
+
 export async function callGroq({
   prompt,
   system,
@@ -91,7 +100,7 @@ export async function callGroq({
         ...(system ? [{ role: "system" as const, content: system }] : []),
         { role: "user" as const, content: prompt },
       ],
-      max_tokens: Math.min(maxTokens ?? 4000, 4000),
+      max_tokens: groqOutputBudget(prompt.length + (system?.length ?? 0), maxTokens),
       reasoning_effort: "low",
       ...(jsonMode ? { response_format: { type: "json_object" as const } } : {}),
     });
