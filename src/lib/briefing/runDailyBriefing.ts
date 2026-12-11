@@ -1,4 +1,4 @@
-import { callAI } from "@/lib/ai/openrouter";
+import { callWithFallback } from "@/lib/gemini";
 import { isFresh } from "./freshness";
 import { fetchAdPerformance, adSectionMarkdown } from "@/lib/metaAds/fetchInsights";
 import { createClient } from "@supabase/supabase-js";
@@ -212,7 +212,8 @@ ${newsItems.map((item, idx) => `[뉴스 ${idx + 1}] ${item.title}\n요약: ${ite
     let lastAiError: any = null;
     for (let attempt = 1; attempt <= MAX_AI_RETRIES; attempt++) {
       try {
-        newsSummary = await callAI({
+        // OpenRouter 하나만 믿으면 크레딧이 떨어진 날 브리핑이 통째로 비고 카드뉴스까지 연쇄로 멈춘다
+        newsSummary = await callWithFallback({
           prompt: newsPrompt,
           model: "deepseek/deepseek-v4-flash",
           system: "당신은 부동산 정책 및 시장 분석을 전문으로 하는 금융 애널리스트 비서입니다.",
