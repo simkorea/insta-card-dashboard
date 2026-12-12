@@ -303,7 +303,14 @@ export default function BlogGeneratorPage() {
             tags: post.tags || []
           });
           if (post.images_data && Array.isArray(post.images_data)) {
-            setImages(post.images_data);
+            // 밖에서(MCP·스크립트) 저장한 글은 id·label 이 빠져 있다. id 가 없으면 ZIP 만들 때
+            // findIndex 가 전부 0번을 돌려줘 파일 이름이 같아지고 한 장만 남는다.
+            setImages(post.images_data.map((x: Partial<BlogImage>, i: number) => ({
+              id: x.id || `img_${i + 1}`,
+              url: x.url || '',
+              source: x.source || (x.url ? 'upload' : ''),
+              label: x.label || '',
+            })));
             setImageCount(post.images_data.length);
           }
         }
