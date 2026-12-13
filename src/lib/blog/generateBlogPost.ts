@@ -460,6 +460,8 @@ ${buildSectionRules({
           json: { error: 'AI 생성 요청이 지연되어 시간 초과되었습니다. 잠시 후 다시 시도해주세요.' },
         };
       }
+      // 화면에는 뭉뚱그린 문구만 나가므로 원래 원인은 로그에 남긴다.
+      console.error('[blog] 생성 실패:', String(err?.message ?? err).slice(0, 500));
       return { status: 500, json: { error: toKoreanError(err) } };
     }
   } catch (error: any) {
