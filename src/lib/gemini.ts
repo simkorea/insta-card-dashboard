@@ -1,8 +1,8 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { callAI, callGroq } from '@/lib/ai/openrouter';
 
-const PRIMARY_MODEL = 'gemini-2.5-flash';
-const FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+const PRIMARY_MODEL = 'gemini-3.8-flash';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const RETRY_DELAY_MS = 5000;
 
 function is503(err: unknown): boolean {
@@ -62,8 +62,8 @@ export function toKoreanError(err: unknown): string {
 // 경로는 한 공급자만 믿으면 그날이 빈다 — 막히면 다음 공급자로 간다.
 // 마지막 Groq 는 무료 등급이라 셋 다 돈이 떨어져도 하루는 채운다.
 //
-// Gemini 2.5 는 생각(thinking) 토큰도 출력 한도에서 빠진다. 한도를 넉넉히
-// 주고 생각은 끈다 — 안 그러면 긴 JSON 이 중간에 잘린다.
+// Gemini 는 생각(thinking) 토큰도 출력 한도에서 빠진다. 한도를 넉넉히 준다
+// — 안 그러면 긴 JSON 이 중간에 잘린다. 생각 끄는 옵션은 3.x 모델마다 달라 넣지 않는다.
 export async function callWithFallback(opts: {
   prompt: string;
   model: string;
@@ -85,7 +85,6 @@ export async function callWithFallback(opts: {
       systemInstruction: opts.system,
       generationConfig: {
         maxOutputTokens: Math.max(16384, (opts.maxTokens ?? 0) * 2),
-        thinkingConfig: { thinkingBudget: 0 },
         ...(opts.json ? { responseMimeType: 'application/json' } : {}),
       },
     })],

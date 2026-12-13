@@ -11,7 +11,7 @@ const API = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 // Pro가 혼잡할 때가 잦아서(실측 3회 중 1회 실패) 순서대로 시도한다.
 const IMAGE_MODELS = ['gemini-3-pro-image', 'gemini-3-pro-image-preview'];
-const VISION_MODEL = 'gemini-2.5-flash';
+const VISION_MODEL = 'gemini-3.8-flash';
 
 export type NotebookFacts = {
   index: number;          // 1부터
