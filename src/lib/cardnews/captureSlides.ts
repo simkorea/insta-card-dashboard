@@ -1,5 +1,4 @@
-import { chromium as playwrightChromium } from 'playwright-core';
-import chromium from '@sparticuz/chromium';
+import type { Browser } from 'playwright-core';
 import fs from 'fs';
 import { createClient } from '@supabase/supabase-js';
 
@@ -13,6 +12,7 @@ import { createClient } from '@supabase/supabase-js';
 // 개발 PC에서는 @sparticuz/chromium 바이너리가 Linux 전용이라 실행되지 않는다.
 // adLibraryScraper 와 같은 방식으로 설치된 크롬을 쓴다.
 async function getExecutablePath(): Promise<string> {
+  const chromium = (await import('@sparticuz/chromium')).default;
   if (process.env.NODE_ENV === 'production') return await chromium.executablePath();
   const localCandidates = [
     'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -83,7 +83,7 @@ export async function captureDesignSlides(
 
   const target = `${siteOrigin()}/render/cardnews/${designId}?token=${encodeURIComponent(secret)}`;
 
-  let browser: Awaited<ReturnType<typeof playwrightChromium.launch>> | null = null;
+  let browser: Browser | null = null;
   // 이번 실행에서 올린 파일. 도중에 실패하면 이 조각들은 쓸 데가 없으니 바로 지운다
   // (실패한 채 남은 그림이 쌓여 용량을 먹었다).
   const uploaded: string[] = [];
@@ -94,6 +94,9 @@ export async function captureDesignSlides(
   };
   try {
     supabase = serviceClient();
+    // 무거운 브라우저 부품은 실제로 그릴 때만 읽는다. 위에서 바로 import 하면 MCP 가 켜질 때마다 CPU 를 쓴다.
+    const { chromium: playwrightChromium } = await import('playwright-core');
+    const chromium = (await import('@sparticuz/chromium')).default;
     const executablePath = await getExecutablePath();
     browser = await playwrightChromium.launch({
       args: process.env.NODE_ENV === 'production' ? chromium.args : [],
