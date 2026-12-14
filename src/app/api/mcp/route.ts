@@ -788,7 +788,8 @@ ${impactInstruction}${sourceFidelityBlock}${languageInstruction}
       }
     );
   },
-  { serverInfo: { name: 'cardnews-mcp', version: '0.1.0' } }
+  // subscriptions/listen 은 300초에 끊길 때까지 함수를 붙잡는다(Vercel 메모리 과금). 도구 목록은 고정이라 알릴 것이 없다.
+  { serverInfo: { name: 'cardnews-mcp', version: '0.1.0' }, maxSubscriptions: 0 }
 );
 
 function siteOrigin(): string {
