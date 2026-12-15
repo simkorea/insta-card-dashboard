@@ -5,8 +5,12 @@ export const maxDuration = 10;
 
 async function uploadToSupabase(buf: ArrayBuffer, filename: string): Promise<string> {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  const supabase = createClient(supabaseUrl, supabaseKey);
+  // anon 키는 저장소 정책(RLS)에 막혀 조용히 imgur로 넘어갔다 — 서버 라우트는 service role 을 쓴다
+  const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !supabaseKey) throw new Error('Supabase 설정(service role) 없음');
+  const supabase = createClient(supabaseUrl, supabaseKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   const path = `sns/${filename}`;
   const { error } = await supabase.storage
@@ -49,7 +53,8 @@ export async function POST(req: NextRequest) {
     let url: string;
     try {
       url = await uploadToSupabase(buf, filename);
-    } catch {
+    } catch (err) {
+      console.error('[upload-to-cdn] Supabase 실패 → imgur로 대체:', err instanceof Error ? err.message : err);
       url = await uploadToImgur(buf);
     }
 
