@@ -4,6 +4,7 @@ import { uploadShortToYoutube } from '@/lib/youtube/upload';
 import { uploadVideoToTikTok, fetchTikTokStatus } from '@/lib/tiktok/upload';
 import { uploadToX } from '@/lib/x/upload';
 import { createClient } from '@supabase/supabase-js';
+import { mediaPublish } from '@/lib/instagram/mediaPublish';
 
 /** 틱톡 토큰 저장용. RLS를 우회해야 하는 쓰기라 service role로 만든다. */
 function serviceClient() {
@@ -408,11 +409,10 @@ async function publishContainer(
   headers: Record<string, string>,
   containerId: string
 ): Promise<{ success: boolean; url?: string; error?: string }> {
-  const res = await fetch(`${IG_API}/${igUserId}/media_publish`, {
+  const data = await mediaPublish(`${IG_API}/${igUserId}/media_publish`, {
     method: 'POST', headers,
     body: JSON.stringify({ creation_id: containerId }),
   });
-  const data = await res.json();
   if (data.error) return { success: false, error: `Instagram 발행 실패: ${data.error.message}` };
   // permalink를 따로 조회한다. 발행 id를 그대로 URL에 넣으면 열리지 않는다.
   try {
@@ -486,11 +486,10 @@ async function uploadToInstagram(
     const st = await waitForContainer(containerId, authHeader, Date.now() + 20000);
     if (!st.ok) return { success: false, error: `Instagram ${st.error}` };
 
-    const pubRes = await fetch(`${IG_API}/${ig_user_id}/media_publish`, {
+    const pubData = await mediaPublish(`${IG_API}/${ig_user_id}/media_publish`, {
       method: 'POST', headers: authHeader,
       body: JSON.stringify({ creation_id: containerId }),
     });
-    const pubData = await pubRes.json();
     if (pubData.error) return { success: false, error: `Instagram 발행 실패: ${pubData.error.message}` };
     return { success: true, url: await instagramPermalink(pubData.id, authHeader) };
   } catch (e: any) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { composeCaption } from '@/lib/cardnews/composeCaption';
+import { mediaPublish } from '@/lib/instagram/mediaPublish';
 
 // scheduled_posts·sns_accounts 는 서버 전용이다 (service role).
 // 키가 없다고 anon 으로 넘어가지 않는다. RLS 를 닫은 뒤에는 anon 이
@@ -38,12 +39,11 @@ async function createChildContainer(ig_user_id: string, access_token: string, im
 }
 
 async function publishContainer(ig_user_id: string, access_token: string, creationId: string) {
-  const res = await fetch(`${IG_API}/${ig_user_id}/media_publish`, {
+  const data = await mediaPublish(`${IG_API}/${ig_user_id}/media_publish`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ creation_id: creationId, access_token }),
   });
-  const data = await res.json();
   if (data.error) throw new Error(data.error.message || '발행 실패');
   if (!data.id) throw new Error('발행 ID를 받지 못했습니다');
   return data.id as string;

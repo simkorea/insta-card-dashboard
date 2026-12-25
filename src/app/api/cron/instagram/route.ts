@@ -5,6 +5,7 @@ import { saveBriefingAsBlog } from '@/lib/blog/saveBriefingAsBlog';
 import { recordRun } from '@/lib/automation/recordRun';
 import { refreshSnsToken } from '@/lib/instagram/refreshToken';
 import { composeCaption } from '@/lib/cardnews/composeCaption';
+import { mediaPublish } from '@/lib/instagram/mediaPublish';
 import { cleanupOrphans } from '@/lib/storage/cardImages';
 
 // scheduled_posts·sns_accounts 는 서버 전용이다 (service role).
@@ -109,12 +110,11 @@ async function publishToInstagram(
     await waitForContainerReady(container.id, access_token);
 
     console.log(`[Cron:Instagram] media_publish 시도 (Creation ID: ${container.id})...`);
-    const publishRes = await fetch(`${IG_API}/${ig_user_id}/media_publish`, {
+    const published = await mediaPublish(`${IG_API}/${ig_user_id}/media_publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ creation_id: container.id, access_token }),
     });
-    const published = await publishRes.json();
     if (!published.id) {
       console.error(`[Cron:Instagram] media_publish 실패: ${published.error?.message || JSON.stringify(published.error)}`);
       throw new Error(published.error?.message || '발행 실패');
@@ -155,12 +155,11 @@ async function publishToInstagram(
     await waitForContainerReady(carousel.id, access_token);
 
     console.log(`[Cron:Instagram] 카로셀 media_publish 시도 (Creation ID: ${carousel.id})...`);
-    const publishRes = await fetch(`${IG_API}/${ig_user_id}/media_publish`, {
+    const published = await mediaPublish(`${IG_API}/${ig_user_id}/media_publish`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ creation_id: carousel.id, access_token }),
     });
-    const published = await publishRes.json();
     if (!published.id) {
       console.error(`[Cron:Instagram] 카로셀 media_publish 실패: ${published.error?.message || JSON.stringify(published.error)}`);
       throw new Error(published.error?.message || '카로셀 발행 실패');
